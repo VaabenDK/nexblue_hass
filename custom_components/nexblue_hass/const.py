@@ -19,13 +19,22 @@ BINARY_SENSOR_DEVICE_CLASS = "connectivity"
 BINARY_SENSOR = "binary_sensor"
 SENSOR = "sensor"
 SWITCH = "switch"
-PLATFORMS = [BINARY_SENSOR, SENSOR, SWITCH]
+NUMBER = "number"
+PLATFORMS = [BINARY_SENSOR, SENSOR, SWITCH, NUMBER]
 
 
 # Configuration and options
 CONF_ENABLED = "enabled"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
+CONF_ENABLE_DIAGNOSTICS = "enable_diagnostics"
+
+# Services
+SERVICE_SET_CURRENT_LIMIT = "set_current_limit"
+SERVICE_UPDATE_SCHEDULE = "update_schedule"
+SERVICE_DELETE_SCHEDULE = "delete_schedule"
+SERVICE_SET_SCHEDULE_MODE = "set_schedule_mode"
+SERVICE_REFRESH_SESSIONS = "refresh_sessions"
 
 # Defaults
 DEFAULT_NAME = DOMAIN

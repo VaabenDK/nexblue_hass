@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -12,13 +13,20 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfElectricCurrent, UnitOfEnergy, UnitOfPower
+from homeassistant.const import (
+    PERCENTAGE,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfEnergy,
+    UnitOfPower,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
-from .const import DOMAIN
+from .const import CONF_ENABLE_DIAGNOSTICS, DOMAIN
 from .entity import NexBlueEntity
 
 
@@ -39,6 +47,16 @@ CHARGING_STATE_MAP = {
     5: "Load Balancing",
     6: "Delayed",
     7: "EV Waiting",
+}
+
+ACCESS_LEVEL_MAP = {
+    0: "Authorized Users Only",
+    1: "No Restrictions",
+}
+
+PHASE_MODE_MAP = {
+    0: "Three Phase",
+    1: "Single Phase",
 }
 
 SENSOR_TYPES: tuple[NexBlueSensorEntityDescription, ...] = (
@@ -96,6 +114,153 @@ SENSOR_TYPES: tuple[NexBlueSensorEntityDescription, ...] = (
             data.get("status", {}).get("network_status"), "Unknown"
         ),
     ),
+    NexBlueSensorEntityDescription(
+        key="circuit_fuse",
+        name="Circuit Fuse",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:fuse",
+        value_fn=lambda data: data.get("status", {}).get("circuit_fuse"),
+    ),
+    NexBlueSensorEntityDescription(
+        key="cable_current_limit",
+        name="Cable Current Limit",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:current-ac",
+        value_fn=lambda data: data.get("status", {}).get("cable_current"),
+    ),
+    NexBlueSensorEntityDescription(
+        key="voltage_phase_l1",
+        name="Voltage L1",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:sine-wave",
+        value_fn=lambda data: _get_indexed_status_value(data, "voltage_list", 0),
+    ),
+    NexBlueSensorEntityDescription(
+        key="voltage_phase_l2",
+        name="Voltage L2",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:sine-wave",
+        value_fn=lambda data: _get_indexed_status_value(data, "voltage_list", 1),
+    ),
+    NexBlueSensorEntityDescription(
+        key="voltage_phase_l3",
+        name="Voltage L3",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:sine-wave",
+        value_fn=lambda data: _get_indexed_status_value(data, "voltage_list", 2),
+    ),
+    NexBlueSensorEntityDescription(
+        key="current_phase_l1",
+        name="Current L1",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:current-ac",
+        value_fn=lambda data: _get_indexed_status_value(data, "current_list", 0),
+    ),
+    NexBlueSensorEntityDescription(
+        key="current_phase_l2",
+        name="Current L2",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:current-ac",
+        value_fn=lambda data: _get_indexed_status_value(data, "current_list", 1),
+    ),
+    NexBlueSensorEntityDescription(
+        key="current_phase_l3",
+        name="Current L3",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:current-ac",
+        value_fn=lambda data: _get_indexed_status_value(data, "current_list", 2),
+    ),
+    NexBlueSensorEntityDescription(
+        key="access_level",
+        name="Access Level",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:account-lock",
+        value_fn=lambda data: ACCESS_LEVEL_MAP.get(
+            data.get("status", {}).get("plug_and_charging")
+        ),
+    ),
+    NexBlueSensorEntityDescription(
+        key="phase_mode",
+        name="Phase Mode",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:alpha-p-circle-outline",
+        value_fn=lambda data: PHASE_MODE_MAP.get(
+            data.get("status", {}).get("force_single")
+        ),
+    ),
+    NexBlueSensorEntityDescription(
+        key="led_brightness",
+        name="LED Brightness",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:brightness-6",
+        value_fn=lambda data: data.get("status", {}).get("brightness"),
+    ),
+    NexBlueSensorEntityDescription(
+        key="uk_regulation",
+        name="UK Regulation Enabled",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:flag-variant",
+        value_fn=lambda data: "Enabled"
+        if data.get("status", {}).get("uk_reg")
+        else "Disabled",
+    ),
+    NexBlueSensorEntityDescription(
+        key="last_session_energy",
+        name="Last Session Energy",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:ev-plug-type2",
+        value_fn=lambda data: _get_last_session_value(data, "consumption"),
+    ),
+    NexBlueSensorEntityDescription(
+        key="last_session_duration",
+        name="Last Session Duration",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:timer-outline",
+        value_fn=lambda data: _get_last_session_duration_minutes(data),
+    ),
+    NexBlueSensorEntityDescription(
+        key="last_session_end",
+        name="Last Session End",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:calendar-clock",
+        value_fn=lambda data: _get_last_session_datetime(data, "end_timestamp"),
+    ),
+    NexBlueSensorEntityDescription(
+        key="last_session_stop_reason",
+        name="Last Session Stop Reason",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        icon="mdi:stop-circle-outline",
+        value_fn=lambda data: _get_last_session_value(data, "stop_reason"),
+    ),
 )
 
 
@@ -104,6 +269,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up NexBlue sensors based on config entry."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
+    diagnostics_enabled = entry.options.get(
+        CONF_ENABLE_DIAGNOSTICS, entry.data.get(CONF_ENABLE_DIAGNOSTICS, True)
+    )
 
     entities = []
 
@@ -112,6 +280,11 @@ async def async_setup_entry(
         for charger in coordinator.data["chargers"]:
             charger_serial = charger["serial_number"]
             for description in SENSOR_TYPES:
+                if (
+                    description.entity_category == EntityCategory.DIAGNOSTIC
+                    and not diagnostics_enabled
+                ):
+                    continue
                 entities.append(
                     NexBlueSensor(
                         coordinator=coordinator,
@@ -171,3 +344,38 @@ class NexBlueSensor(NexBlueEntity, SensorEntity):
 
         if self.entity_description.value_fn:
             return self.entity_description.value_fn(charger_data)
+
+
+def _get_indexed_status_value(data: dict[str, Any], key: str, index: int):
+    values = data.get("status", {}).get(key)
+    if isinstance(values, list) and len(values) > index:
+        return values[index]
+    return None
+
+
+def _get_last_session(data: dict[str, Any]) -> dict[str, Any]:
+    last_session = data.get("last_session")
+    if isinstance(last_session, dict):
+        return last_session
+    return {}
+
+
+def _get_last_session_value(data: dict[str, Any], key: str):
+    return _get_last_session(data).get(key)
+
+
+def _get_last_session_duration_minutes(data: dict[str, Any]) -> StateType:
+    duration_seconds = _get_last_session(data).get("duration")
+    if duration_seconds is None:
+        return None
+    return round(duration_seconds / 60, 2)
+
+
+def _get_last_session_datetime(data: dict[str, Any], key: str) -> StateType:
+    timestamp = _get_last_session(data).get(key)
+    if not timestamp:
+        return None
+    try:
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc)
+    except (OSError, OverflowError, ValueError):
+        return None

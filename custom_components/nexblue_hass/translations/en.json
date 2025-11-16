@@ -6,7 +6,8 @@
         "description": "Connect your NexBlue EV charger to Home Assistant. Enter your NexBlue account credentials to get started. For help, visit: https://github.com/AndrewBarber/nexblue_hass",
         "data": {
           "username": "Username",
-          "password": "Password"
+          "password": "Password",
+          "enable_diagnostics": "Enable diagnostic sensors"
         }
       }
     },
@@ -24,8 +25,10 @@
       "user": {
         "data": {
           "binary_sensor": "Binary sensor enabled",
+          "number": "Current-limit control enabled",
           "sensor": "Sensor enabled",
-          "switch": "Switch enabled"
+          "switch": "Switch enabled",
+          "enable_diagnostics": "Enable diagnostic sensors"
         }
       }
     }

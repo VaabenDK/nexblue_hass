@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import CONF_ENABLE_DIAGNOSTICS, DOMAIN
 from .entity import NexBlueEntity
 
 
@@ -48,6 +48,20 @@ BINARY_SENSOR_TYPES: tuple[NexBlueBinarySensorEntityDescription, ...] = (
         is_on_fn=lambda data: data.get("status", {}).get("charging_state")
         == 4,  # 4 = error
     ),
+    NexBlueBinarySensorEntityDescription(
+        key="locked",
+        name="Cable Locked",
+        device_class=BinarySensorDeviceClass.LOCK,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda data: bool(data.get("status", {}).get("is_lock")),
+    ),
+    NexBlueBinarySensorEntityDescription(
+        key="disabled",
+        name="Charging Disabled",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        is_on_fn=lambda data: bool(data.get("status", {}).get("is_disable")),
+    ),
 )
 
 
@@ -56,6 +70,9 @@ async def async_setup_entry(
 ) -> None:
     """Set up NexBlue binary sensors based on config entry."""
     coordinator = hass.data[DOMAIN][entry.entry_id]
+    diagnostics_enabled = entry.options.get(
+        CONF_ENABLE_DIAGNOSTICS, entry.data.get(CONF_ENABLE_DIAGNOSTICS, True)
+    )
 
     entities = []
 
@@ -64,6 +81,11 @@ async def async_setup_entry(
         for charger in coordinator.data["chargers"]:
             charger_serial = charger["serial_number"]
             for description in BINARY_SENSOR_TYPES:
+                if (
+                    description.entity_category == EntityCategory.DIAGNOSTIC
+                    and not diagnostics_enabled
+                ):
+                    continue
                 entities.append(
                     NexBlueBinarySensor(
                         coordinator=coordinator,

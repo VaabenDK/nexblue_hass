@@ -9,7 +9,13 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import NexBlueApiClient
-from .const import CONF_PASSWORD, CONF_USERNAME, DOMAIN, PLATFORMS
+from .const import (
+    CONF_ENABLE_DIAGNOSTICS,
+    CONF_PASSWORD,
+    CONF_USERNAME,
+    DOMAIN,
+    PLATFORMS,
+)
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -38,7 +44,8 @@ class NexBlueFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             )
             if valid:
                 return self.async_create_entry(
-                    title=f"NexBlue ({user_input[CONF_USERNAME]})", data=user_input
+                    title=user_input[CONF_USERNAME],
+                    data=user_input,
                 )
 
             # If we have specific errors from _test_credentials, they're already set
@@ -60,7 +67,11 @@ class NexBlueFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
-                {vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str}
+                {
+                    vol.Required(CONF_USERNAME): str,
+                    vol.Required(CONF_PASSWORD): str,
+                    vol.Required(CONF_ENABLE_DIAGNOSTICS, default=True): bool,
+                }
             ),
             errors=self._errors,
         )
@@ -90,9 +101,13 @@ class NexBlueOptionsFlowHandler(config_entries.OptionsFlow):
     """Config flow options handler for nexblue_hass."""
 
     def __init__(self, config_entry):
-        """Initialize HACS options flow."""
-        self.config_entry = config_entry
+        """Initialize NexBlue options flow."""
+        super().__init__()
         self.options = dict(config_entry.options)
+        if CONF_ENABLE_DIAGNOSTICS not in self.options:
+            self.options[CONF_ENABLE_DIAGNOSTICS] = config_entry.data.get(
+                CONF_ENABLE_DIAGNOSTICS, True
+            )
 
     async def async_step_init(self, user_input=None):  # pylint: disable=unused-argument
         """Manage the options."""
@@ -104,12 +119,32 @@ class NexBlueOptionsFlowHandler(config_entries.OptionsFlow):
             self.options.update(user_input)
             return await self._update_options()
 
+        defaults = {
+            **{
+                platform: self.options.get(platform, True)
+                for platform in sorted(PLATFORMS)
+            }
+        }
+        defaults[CONF_ENABLE_DIAGNOSTICS] = self.options.get(
+            CONF_ENABLE_DIAGNOSTICS,
+            self.config_entry.data.get(CONF_ENABLE_DIAGNOSTICS, True),
+        )
+
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
                 {
-                    vol.Required(x, default=self.options.get(x, True)): bool
-                    for x in sorted(PLATFORMS)
+                    **{
+                        vol.Required(
+                            platform,
+                            default=defaults.get(platform, True),
+                        ): bool
+                        for platform in sorted(PLATFORMS)
+                    },
+                    vol.Required(
+                        CONF_ENABLE_DIAGNOSTICS,
+                        default=defaults[CONF_ENABLE_DIAGNOSTICS],
+                    ): bool,
                 }
             ),
         )

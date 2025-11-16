@@ -6,7 +6,8 @@
         "description": "Hvis du trenger hjep til konfigurasjon ta en titt her: https://github.com/AndrewBarber/NexBlue Home Assistant Integration",
         "data": {
           "username": "Brukernavn",
-          "password": "Passord"
+          "password": "Passord",
+          "enable_diagnostics": "Aktiver diagnostiske sensorer"
         }
       }
     },
@@ -22,8 +23,10 @@
       "user": {
         "data": {
           "binary_sensor": "Binær sensor aktivert",
+          "number": "Strømgrensekontroll aktivert",
           "sensor": "Sensor aktivert",
-          "switch": "Bryter aktivert"
+          "switch": "Bryter aktivert",
+          "enable_diagnostics": "Aktiver diagnostiske sensorer"
         }
       }
     }

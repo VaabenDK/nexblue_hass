@@ -1,8 +1,13 @@
 """Constants for NexBlue tests."""
 
 from custom_components.nexblue_hass.const import (
+    CONF_ENABLE_DIAGNOSTICS,
     CONF_PASSWORD,
     CONF_USERNAME,
 )
 
-MOCK_CONFIG = {CONF_USERNAME: "test_username", CONF_PASSWORD: "test_password"}
+MOCK_CONFIG = {
+    CONF_USERNAME: "test_username",
+    CONF_PASSWORD: "test_password",
+    CONF_ENABLE_DIAGNOSTICS: True,
+}

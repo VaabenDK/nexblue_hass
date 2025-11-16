@@ -3,8 +3,8 @@
 import asyncio
 import logging
 import socket
-from datetime import datetime, timedelta
-from typing import Any, Dict, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 import aiohttp
 import async_timeout
@@ -15,6 +15,7 @@ API_BASE_URL = "https://api.nexblue.com/third_party/openapi"
 LOGIN_URL = f"{API_BASE_URL}/account/login"
 REFRESH_TOKEN_URL = f"{API_BASE_URL}/account/refresh_token"
 CHARGERS_URL = f"{API_BASE_URL}/chargers"
+SESSIONS_URL = f"{API_BASE_URL}/sessions/charger"
 
 _LOGGER: logging.Logger = logging.getLogger(__package__)
 
@@ -113,7 +114,12 @@ class NexBlueApiClient:
         # Token is still valid
         return True
 
-    async def async_get_data(self) -> dict:
+    async def async_get_data(
+        self,
+        include_schedule: bool = False,
+        include_sessions: bool = False,
+        session_range_hours: int = 24,
+    ) -> dict:
         """Get data from the NexBlue API."""
         # Ensure we have a valid token before making API calls
         if not await self.async_ensure_token_valid():
@@ -176,6 +182,23 @@ class NexBlueApiClient:
                         charger_info = {**detail_data}
                         if status_data:
                             charger_info["status"] = status_data
+
+                        if include_schedule:
+                            schedule_url = f"{CHARGERS_URL}/{charger_serial}/cmd/schedule"
+                            schedule_data = await self.api_wrapper("get", schedule_url)
+                            if schedule_data:
+                                charger_info["schedule"] = schedule_data
+
+                        if include_sessions:
+                            sessions_data = await self.async_get_sessions(
+                                charger_serial,
+                                session_range_hours=session_range_hours,
+                            )
+                            if sessions_data is not None:
+                                charger_info["sessions"] = sessions_data
+                                last_session = self._extract_last_session(sessions_data)
+                                if last_session:
+                                    charger_info["last_session"] = last_session
 
                         result["chargers"].append(charger_info)
 
@@ -240,11 +263,151 @@ class NexBlueApiClient:
             _LOGGER.error("Error stopping charging session: %s", ex)
             return False
 
-    # Note: Advanced features like set_current_limit and get_schedule removed for v1
-    # to focus on essential functionality and safety
+    async def async_set_current_limit(self, charger_serial: str, current_limit: int) -> bool:
+        """Set the charger current limit."""
+        if not await self.async_ensure_token_valid():
+            _LOGGER.error("Failed to authenticate with NexBlue API")
+            return False
+
+        try:
+            url = f"{CHARGERS_URL}/{charger_serial}/cmd/set_current_limit"
+            payload = {"current_limit": current_limit}
+            response = await self.api_wrapper("post", url, data=payload)
+            return bool(response and response.get("result") == 0)
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Error setting current limit: %s", ex)
+            return False
+
+    async def async_update_schedule_item(
+        self,
+        charger_serial: str,
+        schedule_mode: int,
+        schedule_item: Dict[str, Any],
+        schedule_index: int,
+    ) -> bool:
+        """Create or update a schedule item."""
+        if not await self.async_ensure_token_valid():
+            _LOGGER.error("Failed to authenticate with NexBlue API")
+            return False
+
+        try:
+            url = f"{CHARGERS_URL}/{charger_serial}/cmd/schedule"
+            payload = {
+                "schedule_mode": schedule_mode,
+                "schedule_item": schedule_item,
+                "schedule_index": schedule_index,
+            }
+            response = await self.api_wrapper("put", url, data=payload)
+            return bool(response and response.get("result") == 0)
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Error updating schedule: %s", ex)
+            return False
+
+    async def async_delete_schedule_item(
+        self,
+        charger_serial: str,
+        schedule_mode: int,
+        schedule_index: int,
+    ) -> bool:
+        """Delete a schedule item."""
+        if not await self.async_ensure_token_valid():
+            _LOGGER.error("Failed to authenticate with NexBlue API")
+            return False
+
+        try:
+            url = f"{CHARGERS_URL}/{charger_serial}/cmd/schedule"
+            payload = {
+                "schedule_mode": schedule_mode,
+                "schedule_index": schedule_index,
+            }
+            response = await self.api_wrapper("delete", url, data=payload)
+            return bool(response and response.get("result") == 0)
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Error deleting schedule: %s", ex)
+            return False
+
+    async def async_set_schedule_mode(
+        self, charger_serial: str, schedule_mode: int
+    ) -> bool:
+        """Set the schedule mode for a charger."""
+        if not await self.async_ensure_token_valid():
+            _LOGGER.error("Failed to authenticate with NexBlue API")
+            return False
+
+        try:
+            url = f"{CHARGERS_URL}/{charger_serial}/cmd/schedule/config"
+            payload = {"schedule_mode": schedule_mode}
+            response = await self.api_wrapper("put", url, data=payload)
+            return bool(response and response.get("result") == 0)
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Error setting schedule mode: %s", ex)
+            return False
+
+    async def async_get_sessions(
+        self,
+        charger_serial: str,
+        session_range_hours: int = 24,
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch recent charging sessions for a charger."""
+        if not await self.async_ensure_token_valid():
+            _LOGGER.error("Failed to authenticate with NexBlue API")
+            return None
+
+        try:
+            url = f"{SESSIONS_URL}/{charger_serial}"
+            now = datetime.now(timezone.utc)
+            start = now - timedelta(hours=session_range_hours)
+            params = {
+                "from_date": self._format_datetime(start),
+                "to_date": self._format_datetime(now),
+            }
+
+            return await self.api_wrapper("get", url, params=params)
+        except Exception as ex:  # pylint: disable=broad-except
+            _LOGGER.error("Error fetching sessions: %s", ex)
+            return None
+
+    @staticmethod
+    def _extract_last_session(sessions_payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Return the most recent session summary."""
+        sessions: List[Dict[str, Any]] = sessions_payload.get("data", [])
+        if not sessions:
+            return None
+
+        latest = max(
+            sessions,
+            key=lambda item: item.get("end_timestamp", 0) or 0,
+        )
+
+        start_ts = latest.get("start_timestamp")
+        end_ts = latest.get("end_timestamp")
+        duration = (end_ts - start_ts) if start_ts and end_ts else None
+
+        return {
+            "start_timestamp": start_ts,
+            "end_timestamp": end_ts,
+            "duration": duration,
+            "consumption": latest.get("consumption"),
+            "start_reason": latest.get("start_reason"),
+            "stop_reason": latest.get("stop_reason"),
+            "operator_type": latest.get("operator_type"),
+        }
+
+    @staticmethod
+    def _format_datetime(value: datetime) -> str:
+        """Format datetime to ISO8601 string expected by API."""
+        iso = value.isoformat()
+        if value.tzinfo is timezone.utc:
+            return iso.replace("+00:00", "Z")
+        return iso
 
     async def api_wrapper(
-        self, method: str, url: str, data: dict = None, headers: dict = None
+        self,
+        method: str,
+        url: str,
+        data: dict = None,
+        headers: dict = None,
+        params: dict = None,
     ) -> Optional[Dict[str, Any]]:
         """Get information from the API."""
         if data is None:
@@ -255,11 +418,17 @@ class NexBlueApiClient:
         try:
             async with async_timeout.timeout(TIMEOUT):
                 _LOGGER.debug(
-                    "%s request to %s with data: %s", method.upper(), url, data
+                    "%s request to %s with data: %s params: %s",
+                    method.upper(),
+                    url,
+                    data,
+                    params,
                 )
 
                 if method == "get":
-                    response = await self._session.get(url, headers=headers)
+                    response = await self._session.get(
+                        url, headers=headers, params=params
+                    )
 
                 elif method == "post":
                     response = await self._session.post(url, headers=headers, json=data)
@@ -273,7 +442,9 @@ class NexBlueApiClient:
                     )
 
                 elif method == "delete":
-                    response = await self._session.delete(url, headers=headers)
+                    response = await self._session.delete(
+                        url, headers=headers, json=data
+                    )
                 else:
                     _LOGGER.error("Unsupported method: %s", method)
                     return None

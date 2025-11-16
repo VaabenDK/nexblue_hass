@@ -20,9 +20,10 @@ This unofficial integration connects your [NexBlue](https://nexblue.com/) EV cha
 
 | Platform        | Description                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------- |
-| `binary_sensor` | 🟢 Show charger connection status, vehicle connection, charging state, and error status        |
-| `sensor`        | 📊 Display power, energy (session & total), current, voltage, status, and WiFi signal strength |
+| `binary_sensor` | 🟢 Show charger connection status, vehicle connection, charging state, error status, and lock/disable diagnostics |
+| `sensor`        | 📊 Display power, energy (session & total), current, voltage, access level, session history, and WiFi signal strength |
 | `switch`        | 🔌 Control charging (start/stop)                                                               |
+| `number`        | ⚙️ Set the charger current limit                                                               |
 
 ### Detailed Entity Information
 
@@ -32,6 +33,8 @@ This unofficial integration connects your [NexBlue](https://nexblue.com/) EV cha
 - **Vehicle Connected**: Indicates if a vehicle is plugged into the charger
 - **Charging**: Shows if the charger is actively charging a vehicle
 - **Error**: Indicates if the charger is in an error state
+- **Cable Locked** *(diagnostic)*: Reports whether the charging cable is currently locked
+- **Charging Disabled** *(diagnostic)*: Indicates the charger is prevented from starting a session
 
 #### Sensors
 
@@ -40,12 +43,29 @@ This unofficial integration connects your [NexBlue](https://nexblue.com/) EV cha
 - **Energy (Total)**: Total energy delivered by the charger in kWh
 - **Current**: Charging current in amperes
 - **Voltage**: Charging voltage in volts
+- **Circuit Fuse** *(diagnostic)*: Fuse rating for the connected circuit
+- **Cable Current Limit** *(diagnostic)*: Maximum current supported by the attached cable
+- **Phase Measurements** *(diagnostic)*: Per-phase voltage and current readings
+- **Access Level** *(diagnostic)*: Indicates whether the charger requires authorization or allows plug-and-charge
+- **Phase Mode** *(diagnostic)*: Shows whether the charger is running in single-phase or three-phase mode
+- **LED Brightness** *(diagnostic)*: Current brightness of the charger status LED
+- **UK Regulation** *(diagnostic)*: Highlights whether UK regulation mode is active
 - **Status**: Textual status of the charger
 - **WiFi Signal**: Signal strength of the charger's WiFi connection
+- **Session Energy** *(diagnostic)*: Energy delivered during the most recent session
+- **Session Duration** *(diagnostic)*: Total minutes of the last session
+- **Session End Time** *(diagnostic)*: Timestamp of the last session completion
+- **Session Stop Reason** *(diagnostic)*: Reported stop reason for the last session
 
 #### Switches
 
 - **Charging**: Start or stop charging
+
+#### Number Entities
+
+- **Current Limit**: Configure the maximum current (6-32 A) delivered by the charger
+
+> ℹ️ All diagnostic entities can be toggled on or off from the integration options flow. Diagnostics are enabled by default for quick access to troubleshooting data.
 
 ![example][exampleimg]
 
@@ -82,6 +102,10 @@ This unofficial integration connects your [NexBlue](https://nexblue.com/) EV cha
 2. Click "+" and search for "NexBlue"
 3. Enter your NexBlue account credentials (the same ones you use for the NexBlue app)
 
+### Optional Settings
+
+After onboarding you can open the integration options to enable or disable telemetry categories. Use the "Enable diagnostic sensors" switch to hide advanced entities if you prefer a simpler dashboard.
+
 ## 🔐 Authentication
 
 This integration requires your NexBlue account credentials to authenticate with the NexBlue API. Your credentials are stored locally in Home Assistant and are only used to authenticate with the NexBlue API.
@@ -97,6 +121,18 @@ The integration handles authentication tokens securely:
 ### API Implementation
 
 This integration uses the official NexBlue API endpoints as documented in their OpenAPI specification. The API specification is stored locally in the `docs/api` directory and can be updated using the provided script in `scripts/update_api_spec.sh`.
+
+### Available Services
+
+The integration registers Home Assistant services under the `nexblue_hass` domain:
+
+- `set_current_limit`: Update the charger current limit (requires `serial_number` and `current_limit` fields)
+- `update_schedule`: Create or update a schedule slot (supports off-peak and schedule-charge modes)
+- `delete_schedule`: Remove a schedule entry for a given mode and index
+- `set_schedule_mode`: Switch between supported scheduling modes (`off_peak` or `schedule_charge`)
+- `refresh_sessions`: Force an immediate refresh of cached charging session history for one or all chargers
+
+The services support Home Assistant selectors via `services.yaml`, making them easy to call from automations, scripts, or the UI developer tools.
 
 ## 🚧 Work in Progress
 

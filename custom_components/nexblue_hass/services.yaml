@@ -1,0 +1,180 @@
+set_current_limit:
+  name: Set Current Limit
+  description: Update the maximum charging current for a NexBlue charger.
+  fields:
+    serial_number:
+      name: Charger Serial Number
+      description: Serial number of the charger to control.
+      required: true
+      selector:
+        text:
+    current_limit:
+      name: Current Limit
+      description: Desired current limit in amperes (6-32A).
+      required: true
+      selector:
+        number:
+          min: 6
+          max: 32
+          step: 1
+          unit_of_measurement: A
+
+update_schedule:
+  name: Update Schedule Item
+  description: Create or update a scheduled charging window for a NexBlue charger.
+  fields:
+    serial_number:
+      name: Charger Serial Number
+      description: Serial number of the charger to control.
+      required: true
+      selector:
+        text:
+    schedule_mode:
+      name: Schedule Mode
+      description: Select the schedule mode to update.
+      required: true
+      selector:
+        select:
+          options:
+            - label: Off-peak
+              value: off_peak
+            - label: Schedule charge
+              value: schedule_charge
+    schedule_index:
+      name: Schedule Index
+      description: Index position to update (0-based). Use the next free index to add a new slot.
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 2
+          mode: box
+    start_hour:
+      name: Start Hour
+      description: Hour to start charging (0-23).
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    start_minute:
+      name: Start Minute
+      description: Minute to start charging (0-59).
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    stop_hour:
+      name: Stop Hour
+      description: Hour to stop charging (0-23).
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    stop_minute:
+      name: Stop Minute
+      description: Minute to stop charging (0-59).
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    repeat_days:
+      name: Repeat Days
+      description: Optional list of days to repeat (1=Mon ... 7=Sun). Leave empty for one-off schedules.
+      required: false
+      selector:
+        select:
+          multiple: true
+          mode: list
+          options:
+            - label: Monday
+              value: 1
+            - label: Tuesday
+              value: 2
+            - label: Wednesday
+              value: 3
+            - label: Thursday
+              value: 4
+            - label: Friday
+              value: 5
+            - label: Saturday
+              value: 6
+            - label: Sunday
+              value: 7
+    enabled:
+      name: Enabled
+      description: Enable or disable the schedule slot.
+      required: true
+      selector:
+        boolean:
+
+delete_schedule:
+  name: Delete Schedule Item
+  description: Remove a scheduled charging window from a NexBlue charger.
+  fields:
+    serial_number:
+      name: Charger Serial Number
+      description: Serial number of the charger to control.
+      required: true
+      selector:
+        text:
+    schedule_mode:
+      name: Schedule Mode
+      description: Select the schedule mode to modify.
+      required: true
+      selector:
+        select:
+          options:
+            - label: Off-peak
+              value: off_peak
+            - label: Schedule charge
+              value: schedule_charge
+    schedule_index:
+      name: Schedule Index
+      description: Index position to delete (0-based).
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 2
+          mode: box
+
+set_schedule_mode:
+  name: Set Schedule Mode
+  description: Switch the scheduling mode used by the charger.
+  fields:
+    serial_number:
+      name: Charger Serial Number
+      description: Serial number of the charger to control.
+      required: true
+      selector:
+        text:
+    schedule_mode:
+      name: Schedule Mode
+      description: Choose the active schedule strategy.
+      required: true
+      selector:
+        select:
+          options:
+            - label: Off-peak
+              value: off_peak
+            - label: Schedule charge
+              value: schedule_charge
+
+refresh_sessions:
+  name: Refresh Session History
+  description: Refresh cached charging session history immediately.
+  fields:
+    serial_number:
+      name: Charger Serial Number
+      description: Optionally restrict the refresh to a specific charger; leave blank to refresh all chargers.
+      required: false
+      selector:
+        text:

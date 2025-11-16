@@ -1,0 +1,34 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "NexBlue",
+        "description": "Hvis du har brug for hjælp til opsætning, se her: https://github.com/AndrewBarber/nexblue_hass",
+        "data": {
+          "username": "Brugernavn",
+          "password": "Adgangskode",
+          "enable_diagnostics": "Aktiver diagnostiske sensorer"
+        }
+      }
+    },
+    "error": {
+      "auth": "Brugernavn/adgangskode er forkert."
+    },
+    "abort": {
+      "single_instance_allowed": "Kun en instans er tilladt."
+    }
+  },
+  "options": {
+    "step": {
+      "user": {
+        "data": {
+          "binary_sensor": "Binær sensor aktiveret",
+          "number": "Strømgrænsekontrol aktiveret",
+          "sensor": "Sensor aktiveret",
+          "switch": "Kontakt aktiveret",
+          "enable_diagnostics": "Aktiver diagnostiske sensorer"
+        }
+      }
+    }
+  }
+}
